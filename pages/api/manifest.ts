@@ -1,10 +1,8 @@
 import FormData from 'form-data';
 
 import { NextApiRequest, NextApiResponse } from 'next';
-import { serializeDictionary } from 'structured-headers';
 
 import { ConfigHelper } from '../../apiUtils/helpers/ConfigHelper';
-import { DictionaryHelper } from '../../apiUtils/helpers/DictionaryHelper';
 import { HashHelper } from '../../apiUtils/helpers/HashHelper';
 import { UpdateHelper, NoUpdateAvailableError } from '../../apiUtils/helpers/UpdateHelper';
 import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
@@ -12,6 +10,11 @@ import { getLogger } from '../../apiUtils/logger';
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
 
 const logger = getLogger('manifest');
+
+// expo-signature is an RFC 8941 dictionary of two string members — replaces
+// structured-headers (supply-chain cut). Safe to template: the value is
+// base64, which never contains `"` or `\`, so no escaping is ever needed.
+const serializeSignatureHeader = (sig: string) => `sig="${sig}", keyid="main"`;
 
 export default async function manifestEndpoint(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -205,11 +208,7 @@ async function putUpdateInResponseAsync(
     }
     const manifestString = JSON.stringify(manifest);
     const hashSignature = HashHelper.signRSASHA256(manifestString, privateKey);
-    const dictionary = DictionaryHelper.convertToDictionaryItemsRepresentation({
-      sig: hashSignature,
-      keyid: 'main',
-    });
-    signature = serializeDictionary(dictionary);
+    signature = serializeSignatureHeader(hashSignature);
   }
 
   const assetRequestHeaders: { [key: string]: object } = {};
@@ -290,11 +289,7 @@ async function putRollBackInResponseAsync(
     }
     const directiveString = JSON.stringify(directive);
     const hashSignature = HashHelper.signRSASHA256(directiveString, privateKey);
-    const dictionary = DictionaryHelper.convertToDictionaryItemsRepresentation({
-      sig: hashSignature,
-      keyid: 'main',
-    });
-    signature = serializeDictionary(dictionary);
+    signature = serializeSignatureHeader(hashSignature);
   }
 
   const form = new FormData();
@@ -339,11 +334,7 @@ async function putNoUpdateAvailableInResponseAsync(
     }
     const directiveString = JSON.stringify(directive);
     const hashSignature = HashHelper.signRSASHA256(directiveString, privateKey);
-    const dictionary = DictionaryHelper.convertToDictionaryItemsRepresentation({
-      sig: hashSignature,
-      keyid: 'main',
-    });
-    signature = serializeDictionary(dictionary);
+    signature = serializeSignatureHeader(hashSignature);
   }
 
   const form = new FormData();

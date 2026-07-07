@@ -48,7 +48,7 @@ describe('Rollback API', () => {
 
     // Fake timers patch the Date constructor itself — the handler uses
     // `new Date()`, which a plain Date.now mock does not reach.
-    jest.useFakeTimers('modern').setSystemTime(new Date('2020-05-13T12:33:37.000Z').getTime());
+    jest.useFakeTimers({ now: new Date('2020-05-13T12:33:37.000Z') });
 
     const { req, res } = createMocks({
       method: 'POST',
