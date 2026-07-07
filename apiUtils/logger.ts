@@ -1,75 +1,37 @@
-import winston from 'winston';
+// Plain console logger — replaced winston (supply-chain cut): all this ever
+// did was prefix a timestamp, a level and a padded logger name. Same output
+// shape: [2020-05-13 12:33:37] [info] [module]>>>… message {"meta":1}
+const LEVELS = ['error', 'warn', 'info', 'debug'] as const;
+type Level = (typeof LEVELS)[number];
 
-const { combine, printf, colorize, align, errors, metadata } = winston.format;
+const threshold = LEVELS.indexOf((process.env.LOG_LEVEL as Level) || 'info');
 
-const myCustomLevels = {
-  levels: {
-    error: 0,
-    warn: 1,
-    info: 2,
-    http: 3,
-    verbose: 4,
-    debug: 5,
-  },
-  colors: {
-    error: 'red',
-    warn: 'yellow',
-    info: 'green',
-    http: 'blue',
-    verbose: 'black',
-    debug: 'magenta',
-  },
+const formatMeta = (meta: unknown[]) => meta.map((m) => JSON.stringify(m)).join(' ');
+
+// Callers pass strings but also raw Error objects (winston accepted both).
+const stringify = (message: unknown) =>
+  message instanceof Error
+    ? message.stack ?? message.message
+    : typeof message === 'string'
+    ? message
+    : JSON.stringify(message);
+
+const log = (level: Level, name: string, message: unknown, meta: unknown[]) => {
+  if (LEVELS.indexOf(level) > threshold) return;
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  const paddedName = `[${name}]`.padEnd(60, '>');
+  const line = `[${timestamp}] [${level}] ${paddedName} ${stringify(message)} ${formatMeta(meta)}`;
+  (level === 'error' ? console.error : console.log)(line);
 };
-
-winston.addColors(myCustomLevels.colors);
-
-const formatMeta = (meta: any) => {
-  // You can format the splat yourself
-  const splat = meta[Symbol.for('splat')];
-  if (splat?.length) {
-    return splat.length === 1
-      ? JSON.stringify(splat[0])
-      : splat.map((s: any) => JSON.stringify(s)).join(' ');
-  }
-  return '';
-};
-const padLoggerName = (name: string, length: number) => {
-  return name.padEnd(length, '>');
-};
-
-const logger = winston.createLogger({
-  level: process.env.LOG_LEVEL || 'info',
-  levels: myCustomLevels.levels,
-  format: combine(
-    errors({ stack: true }),
-    colorize({ all: true }),
-    metadata({ fillExcept: ['message', 'level', 'timestamp', 'label'] }),
-    align(),
-    printf((info) => {
-      const { timestamp, level, message: logMessage, ...metadata } = info;
-      const { loggerName } = metadata.metadata as { loggerName: string };
-
-      const msg = `[${new Date()
-        .toISOString()
-        .replace('T', ' ')
-        .slice(0, 19)}] [${level}] ${padLoggerName(
-        '[' + loggerName + ']',
-        60
-      )} ${logMessage} ${formatMeta(metadata)}`;
-
-      return msg;
-    })
-  ),
-  transports: [
-    new winston.transports.Console(),
-    // new winston.transports.File({ filename: "logs.log" }),
-  ],
-});
 
 export const getLogger = (module: NodeModule | string) => {
   // if no custom name provided, use filename and parent folder
-
   const name = typeof module === 'string' ? module : module.filename.split('/').slice(-2).join('/');
 
-  return logger.child({ loggerName: name });
+  return {
+    error: (message: unknown, ...meta: unknown[]) => log('error', name, message, meta),
+    warn: (message: unknown, ...meta: unknown[]) => log('warn', name, message, meta),
+    info: (message: unknown, ...meta: unknown[]) => log('info', name, message, meta),
+    debug: (message: unknown, ...meta: unknown[]) => log('debug', name, message, meta),
+  };
 };
