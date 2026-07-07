@@ -1,3 +1,4 @@
+import AdmZip from 'adm-zip';
 import { createMocks } from 'node-mocks-http';
 
 import { DatabaseFactory } from '../apiUtils/database/DatabaseFactory';
@@ -30,8 +31,12 @@ describe('Rollback API', () => {
   });
 
   it('should handle rollback successfully', async () => {
+    const sourceZip = new AdmZip();
+    sourceZip.addFile('metadata.json', Buffer.from(JSON.stringify({ version: 0 })));
+
     const mockStorage = {
-      copyFile: jest.fn().mockResolvedValue(true),
+      downloadFile: jest.fn().mockResolvedValue(sourceZip.toBuffer()),
+      uploadFile: jest.fn().mockResolvedValue('updates/1.0.0/new.zip'),
     };
 
     const mockDatabase = {
@@ -55,7 +60,19 @@ describe('Rollback API', () => {
     await rollbackHandler(req, res);
     expect(res._getStatusCode()).toBe(200);
     expect(res._getData()).toMatchSnapshot();
-    expect(mockStorage.copyFile).toHaveBeenCalled();
-    expect(mockDatabase.createRelease).toHaveBeenCalled();
+
+    // The re-published zip must NOT be byte-identical to the source: the expo
+    // update id is SHA-256(metadata.json), and clients dedupe by id — an
+    // identical copy is never applied by clients that already ran the update.
+    const uploadedBuffer = mockStorage.uploadFile.mock.calls[0][1] as Buffer;
+    const uploadedMetadata = JSON.parse(
+      new AdmZip(uploadedBuffer).getEntry('metadata.json')!.getData().toString('utf-8')
+    );
+    expect(uploadedMetadata.rollbackNonce).toBeDefined();
+
+    // The new release row must carry the fresh update id, like upload.ts does.
+    expect(mockDatabase.createRelease).toHaveBeenCalledWith(
+      expect.objectContaining({ updateId: expect.any(String) })
+    );
   });
 });
