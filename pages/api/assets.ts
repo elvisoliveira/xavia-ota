@@ -1,6 +1,5 @@
 import mime from 'mime';
 import { NextApiRequest, NextApiResponse } from 'next';
-import nullthrows from 'nullthrows';
 
 import { UpdateHelper } from '../../apiUtils/helpers/UpdateHelper';
 import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
@@ -44,11 +43,13 @@ export default async function assetsEndpoint(req: NextApiRequest, res: NextApiRe
 
     const asset = await ZipHelper.getFileFromZip(zip, assetPath as string);
 
+    // nullthrows was a devDependency used in prod code (worked by hoisting
+    // accident) — inline the check instead.
+    const contentType = isLaunchAsset ? 'application/javascript' : mime.getType(assetMetadata.ext);
+    if (!contentType) throw new Error(`Unknown content type for extension: ${assetMetadata.ext}`);
+
     res.statusCode = 200;
-    res.setHeader(
-      'content-type',
-      isLaunchAsset ? 'application/javascript' : nullthrows(mime.getType(assetMetadata.ext))
-    );
+    res.setHeader('content-type', contentType);
     res.end(asset);
   } catch (error) {
     console.error(error);

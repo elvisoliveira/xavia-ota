@@ -1,6 +1,5 @@
 import { DatabaseInterface } from './DatabaseInterface';
 import { PostgresDatabase } from './LocalDatabase';
-import { SupabaseDatabase } from './SupabaseDatabase';
 
 export enum Tables {
   RELEASES = 'releases',
@@ -11,9 +10,9 @@ export class DatabaseFactory {
   private static instance: DatabaseInterface;
 
   static getDatabase(): DatabaseInterface {
-    if (process.env.DB_TYPE === 'supabase') {
-      DatabaseFactory.instance = new SupabaseDatabase();
-    } else if (process.env.DB_TYPE === 'postgres') {
+    // Supabase driver removed on purpose — needs the service-role key in the
+    // container and goes through PostgREST; the plain pg driver is the one we run.
+    if (process.env.DB_TYPE === 'postgres') {
       DatabaseFactory.instance = new PostgresDatabase();
     } else {
       throw new Error('Unsupported database type');
