@@ -1,5 +1,5 @@
 import AdmZip from 'adm-zip';
-import { createMocks } from 'node-mocks-http';
+import { createMocks } from '../.jest/mocks';
 
 import { DatabaseFactory } from '../apiUtils/database/DatabaseFactory';
 import { StorageFactory } from '../apiUtils/storage/StorageFactory';

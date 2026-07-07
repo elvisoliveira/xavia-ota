@@ -1,4 +1,4 @@
-import { createMocks } from 'node-mocks-http';
+import { createMocks } from '../.jest/mocks';
 
 import loginEndpoint from '../pages/api/login';
 

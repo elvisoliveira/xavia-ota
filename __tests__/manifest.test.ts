@@ -1,5 +1,5 @@
 import AdmZip from 'adm-zip';
-import { createMocks } from 'node-mocks-http';
+import { createMocks } from '../.jest/mocks';
 
 import { ConfigHelper } from '../apiUtils/helpers/ConfigHelper';
 import { UpdateHelper, NoUpdateAvailableError } from '../apiUtils/helpers/UpdateHelper';

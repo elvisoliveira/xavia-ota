@@ -1,4 +1,4 @@
-import { createMocks } from 'node-mocks-http';
+import { createMocks } from '../.jest/mocks';
 import AdmZip from 'adm-zip';
 
 import { DatabaseFactory } from '../apiUtils/database/DatabaseFactory';
@@ -59,12 +59,8 @@ describe('Upload API', () => {
         'x-commit-hash': 'abc123',
         'x-commit-message': encodeURIComponent('Test commit message'),
       },
+      body: Buffer.from('test file content'),
     });
-    // node-mocks-http requests are not async-iterable by default — feed the
-    // raw body the way the handler consumes it.
-    (req as any)[Symbol.asyncIterator] = async function* () {
-      yield Buffer.from('test file content');
-    };
     await uploadHandler(req, res);
 
     // Verify results

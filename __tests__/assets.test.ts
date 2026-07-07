@@ -1,4 +1,4 @@
-import { createMocks } from 'node-mocks-http';
+import { createMocks } from '../.jest/mocks';
 
 import { UpdateHelper } from '../apiUtils/helpers/UpdateHelper';
 import { ZipHelper } from '../apiUtils/helpers/ZipHelper';
