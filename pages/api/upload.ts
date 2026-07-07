@@ -36,9 +36,12 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     const uploadKey = header(req, 'x-upload-key');
     const runtimeVersion = header(req, 'x-runtime-version');
     const commitHash = header(req, 'x-commit-hash');
+    // Truncated to the releases.commit_message VARCHAR(255): a longer subject
+    // used to throw on the INSERT — AFTER the blob was stored — 500ing the
+    // publish and leaving an orphan zip (upstream hit the same, their PR #35).
     const commitMessage = decodeURIComponent(
       header(req, 'x-commit-message') ?? 'No message provided'
-    );
+    ).slice(0, 255);
 
     // Validate headers BEFORE buffering the body — a wrong key must not make
     // the server buffer an attacker-sized upload.
