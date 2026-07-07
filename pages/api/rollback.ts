@@ -1,5 +1,4 @@
 import AdmZip from 'adm-zip';
-import moment from 'moment';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
@@ -33,7 +32,8 @@ export default async function rollbackHandler(req: NextApiRequest, res: NextApiR
   try {
     const storage = StorageFactory.getStorage();
 
-    const timestamp = moment().utc().format('YYYYMMDDHHmmss');
+    // Compact UTC stamp (YYYYMMDDHHmmss) — release zips sort by filename.
+    const timestamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const newPath = `updates/${runtimeVersion}/${timestamp}.zip`;
 
     // A byte-identical copy re-serves the same expo update id (SHA-256 of
@@ -59,7 +59,7 @@ export default async function rollbackHandler(req: NextApiRequest, res: NextApiR
     await DatabaseFactory.getDatabase().createRelease({
       path: newPath,
       runtimeVersion,
-      timestamp: moment().utc().toString(),
+      timestamp: new Date().toISOString(),
       commitHash,
       commitMessage,
       updateId,

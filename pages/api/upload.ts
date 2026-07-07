@@ -1,6 +1,5 @@
 import formidable from 'formidable';
 import fs from 'fs';
-import moment from 'moment';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
@@ -43,7 +42,8 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     }
 
     const storage = StorageFactory.getStorage();
-    const timestamp = moment().utc().format('YYYYMMDDHHmmss');
+    // Compact UTC stamp (YYYYMMDDHHmmss) — release zips sort by filename.
+    const timestamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const updatePath = `updates/${runtimeVersion}`;
 
     // Store the zipped file as is
@@ -59,7 +59,7 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     await DatabaseFactory.getDatabase().createRelease({
       path,
       runtimeVersion,
-      timestamp: moment().utc().toString(),
+      timestamp: new Date().toISOString(),
       commitHash,
       commitMessage,
       updateId,

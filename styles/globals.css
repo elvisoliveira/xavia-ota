@@ -1,9 +1,25 @@
+/* Hand-written admin styles — replaces Chakra UI + Tailwind (supply-chain cut).
+   Three pages: login, dashboard (stat cards), releases (table + rollback). */
+
+:root {
+  --primary: #5655d7;
+  --primary-dark: #4544ac;
+  --background: #f7f8fa;
+  --border: #e2e8f0;
+  --text: #1a202c;
+  --text-muted: #718096;
+  --danger: #c53030;
+  --success: #276749;
+}
+
 html,
 body {
   padding: 0;
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell,
     Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
+  color: var(--text);
+  background: var(--background);
 }
 
 a {
@@ -15,6 +31,181 @@ a {
   box-sizing: border-box;
 }
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  background: #fff;
+}
+
+button:hover {
+  background: var(--background);
+}
+
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+button.primary:hover {
+  background: var(--primary-dark);
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+input {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Login */
+.login {
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+}
+
+.login form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 18rem;
+}
+
+/* Layout: top bar + sidebar + content */
+.layout {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.layout header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  border-bottom: 2px solid var(--border);
+  background: #fff;
+}
+
+.layout .body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.layout nav {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 220px;
+  padding: 1rem;
+  border-right: 2px solid var(--border);
+  background: #fff;
+}
+
+.layout nav .links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.layout nav button {
+  text-align: left;
+}
+
+.layout nav button.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.layout main {
+  flex: 1;
+  padding: 2rem;
+  overflow: auto;
+}
+
+/* Dashboard stat cards */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(12rem, 20rem));
+  gap: 1rem;
+}
+
+.stats .card {
+  background: var(--primary);
+  color: #fff;
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.stats .card h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.stats .card p {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+/* Releases table */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+th,
+td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+th {
+  color: var(--text-muted);
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+td.truncate {
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #e6fffa;
+  color: var(--success);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.status {
+  margin: 0.5rem 0;
+  color: var(--success);
+}

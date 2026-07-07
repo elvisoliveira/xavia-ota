@@ -1,4 +1,3 @@
-import moment from 'moment';
 import winston from 'winston';
 
 const { combine, printf, colorize, align, errors, metadata } = winston.format;
@@ -50,7 +49,10 @@ const logger = winston.createLogger({
       const { timestamp, level, message: logMessage, ...metadata } = info;
       const { loggerName } = metadata.metadata as { loggerName: string };
 
-      const msg = `[${moment().utc().format('YYYY-MM-DD HH:mm:ss')}] [${level}] ${padLoggerName(
+      const msg = `[${new Date()
+        .toISOString()
+        .replace('T', ' ')
+        .slice(0, 19)}] [${level}] ${padLoggerName(
         '[' + loggerName + ']',
         60
       )} ${logMessage} ${formatMeta(metadata)}`;

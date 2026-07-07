@@ -1,8 +1,5 @@
-'use client';
-
-import { useState } from 'react';
 import { useRouter } from 'next/router';
-import { Box, Button, FormControl, FormErrorMessage, Input } from '@chakra-ui/react';
+import { useState } from 'react';
 
 export default function Home() {
   const [password, setPassword] = useState('');
@@ -32,22 +29,19 @@ export default function Home() {
   };
 
   return (
-    <Box display="flex" minHeight="100vh" alignItems="center" justifyContent="center">
+    <div className="login">
       <form onSubmit={handleLogin}>
-        <FormControl isInvalid={!!error} mb={4}>
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter admin password"
-            size="md"
-          />
-          {error && <FormErrorMessage>{error}</FormErrorMessage>}
-        </FormControl>
-        <Button type="submit" colorScheme="blue" width="full">
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Enter admin password"
+        />
+        {error && <span className="error">{error}</span>}
+        <button type="submit" className="primary">
           Login
-        </Button>
+        </button>
       </form>
-    </Box>
+    </div>
   );
 }

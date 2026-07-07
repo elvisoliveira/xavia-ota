@@ -1,9 +1,8 @@
-import { Card, CardHeader, Heading, CardBody, SimpleGrid } from '@chakra-ui/react';
+import { useEffect, useState } from 'react';
+
+import { TrackingMetrics } from '../apiUtils/database/DatabaseInterface';
 import Layout from '../components/Layout';
 import ProtectedRoute from '../components/ProtectedRoute';
-import { TrackingMetrics } from '../apiUtils/database/DatabaseInterface';
-import { useEffect, useState } from 'react';
-import LoadingSpinner from '../components/LoadingSpinner';
 import { AllTrackingResponse } from './api/tracking/all';
 
 export default function Dashboard() {
@@ -12,6 +11,7 @@ export default function Dashboard() {
   const [androidDownloads, setAndroidDownloads] = useState(0);
   const [totalReleases, setTotalReleases] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+
   const fetchData = async () => {
     try {
       const response = await fetch('/api/tracking/all');
@@ -38,50 +38,28 @@ export default function Dashboard() {
     fetchData();
   }, []);
 
-  if (isLoading) {
-    return <LoadingSpinner />;
-  }
+  const stats = [
+    { label: 'Total Releases', value: totalReleases },
+    { label: 'Total Downloads', value: totalDownloaded },
+    { label: 'iOS Downloads', value: iosDownloads },
+    { label: 'Android Downloads', value: androidDownloads },
+  ];
 
   return (
     <ProtectedRoute>
-      <Layout alignItems="center">
-        <SimpleGrid columns={2} spacing={4} mt={4}>
-          <Card bg="primary.500" textColor="white" variant="outline">
-            <CardHeader textAlign="center">
-              <Heading size="md">Total Releases</Heading>
-            </CardHeader>
-            <CardBody textAlign="center">
-              <Heading size="lg">{totalReleases}</Heading>
-            </CardBody>
-          </Card>
-
-          <Card bg="primary.500" textColor="white" variant="outline">
-            <CardHeader textAlign="center">
-              <Heading size="md">Total Downloads</Heading>
-            </CardHeader>
-            <CardBody textAlign="center">
-              <Heading size="lg">{totalDownloaded}</Heading>
-            </CardBody>
-          </Card>
-
-          <Card bg="primary.500" textColor="white" variant="outline">
-            <CardHeader textAlign="center">
-              <Heading size="md">IOS Downloads</Heading>
-            </CardHeader>
-            <CardBody textAlign="center">
-              <Heading size="lg">{iosDownloads}</Heading>
-            </CardBody>
-          </Card>
-
-          <Card bg="primary.500" textColor="white" variant="outline">
-            <CardHeader textAlign="center">
-              <Heading size="md">Android Downloads</Heading>
-            </CardHeader>
-            <CardBody textAlign="center">
-              <Heading size="lg">{androidDownloads}</Heading>
-            </CardBody>
-          </Card>
-        </SimpleGrid>
+      <Layout>
+        {isLoading ? (
+          <p>Loading...</p>
+        ) : (
+          <div className="stats">
+            {stats.map((stat) => (
+              <div className="card" key={stat.label}>
+                <h2>{stat.label}</h2>
+                <p>{stat.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </Layout>
     </ProtectedRoute>
   );

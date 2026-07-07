@@ -10,7 +10,6 @@ import { UpdateHelper, NoUpdateAvailableError } from '../../apiUtils/helpers/Upd
 import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
 import { getLogger } from '../../apiUtils/logger';
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
-import moment from 'moment';
 
 const logger = getLogger('manifest');
 
@@ -248,7 +247,7 @@ async function putUpdateInResponseAsync(
     await database.createTracking({
       platform,
       releaseId: release.id,
-      downloadTimestamp: moment().utc().toISOString(),
+      downloadTimestamp: new Date().toISOString(),
     });
   }
 }
