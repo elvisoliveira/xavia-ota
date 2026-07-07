@@ -1,18 +1,29 @@
-import formidable from 'formidable';
-import fs from 'fs';
+import AdmZip from 'adm-zip';
 import { NextApiRequest, NextApiResponse } from 'next';
 
 import { DatabaseFactory } from '../../apiUtils/database/DatabaseFactory';
-import { StorageFactory } from '../../apiUtils/storage/StorageFactory';
-
-import AdmZip from 'adm-zip';
-import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
 import { HashHelper } from '../../apiUtils/helpers/HashHelper';
+import { ZipHelper } from '../../apiUtils/helpers/ZipHelper';
+import { StorageFactory } from '../../apiUtils/storage/StorageFactory';
 
 export const config = {
   api: {
     bodyParser: false,
   },
+};
+
+// With bodyParser off Next applies NO request size limit — cap it ourselves.
+// Bundles run tens of MB; 500 MB is far above any real update.
+const MAX_UPLOAD_BYTES = 500 * 1024 * 1024;
+
+// The upload used to be multipart/form-data (parsed with formidable). We own
+// the only client (the publish script), so the endpoint takes the raw zip as
+// the request body and metadata as headers instead — one less parser between
+// the internet and the box (supply-chain cut). The commit message is
+// URI-encoded by the client: HTTP headers can't carry arbitrary bytes.
+const header = (req: NextApiRequest, name: string): string | null => {
+  const value = req.headers[name];
+  return typeof value === 'string' && value.length > 0 ? value : null;
 };
 
 export default async function uploadHandler(req: NextApiRequest, res: NextApiResponse) {
@@ -21,17 +32,17 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
     return;
   }
 
-  const form = formidable({});
-
   try {
-    const [fields, files] = await form.parse(req);
-    const uploadKey = fields.uploadKey?.[0] || null;
-    const file = files.file?.[0];
-    const runtimeVersion = fields.runtimeVersion?.[0];
-    const commitHash = fields.commitHash?.[0];
-    const commitMessage = fields.commitMessage?.[0] || 'No message provided';
+    const uploadKey = header(req, 'x-upload-key');
+    const runtimeVersion = header(req, 'x-runtime-version');
+    const commitHash = header(req, 'x-commit-hash');
+    const commitMessage = decodeURIComponent(
+      header(req, 'x-commit-message') ?? 'No message provided'
+    );
 
-    if (!uploadKey || !file || !runtimeVersion || !commitHash) {
+    // Validate headers BEFORE buffering the body — a wrong key must not make
+    // the server buffer an attacker-sized upload.
+    if (!uploadKey || !runtimeVersion || !commitHash) {
       res.status(400).json({ error: 'Missing upload key, file, runtime version or commit hash' });
       return;
     }
@@ -41,14 +52,29 @@ export default async function uploadHandler(req: NextApiRequest, res: NextApiRes
       return;
     }
 
+    const chunks: Buffer[] = [];
+    let received = 0;
+    for await (const chunk of req) {
+      received += (chunk as Buffer).length;
+      if (received > MAX_UPLOAD_BYTES) {
+        res.status(413).json({ error: 'Upload too large' });
+        return;
+      }
+      chunks.push(chunk as Buffer);
+    }
+    const zipContent = Buffer.concat(chunks);
+
+    if (zipContent.length === 0) {
+      res.status(400).json({ error: 'Missing upload key, file, runtime version or commit hash' });
+      return;
+    }
+
     const storage = StorageFactory.getStorage();
     // Compact UTC stamp (YYYYMMDDHHmmss) — release zips sort by filename.
     const timestamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const updatePath = `updates/${runtimeVersion}`;
 
-    // Store the zipped file as is
-    const zipContent = fs.readFileSync(file.filepath);
-    const zipFolder = new AdmZip(file.filepath);
+    const zipFolder = new AdmZip(zipContent);
     const metadataJsonFile = await ZipHelper.getFileFromZip(zipFolder, 'metadata.json');
 
     const updateHash = HashHelper.createHash(metadataJsonFile, 'sha256', 'hex');

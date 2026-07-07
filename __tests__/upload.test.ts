@@ -1,6 +1,4 @@
-import formidable from 'formidable';
 import { createMocks } from 'node-mocks-http';
-import fs from 'fs';
 import AdmZip from 'adm-zip';
 
 import { DatabaseFactory } from '../apiUtils/database/DatabaseFactory';
@@ -13,7 +11,6 @@ jest.mock('../apiUtils/database/DatabaseFactory');
 jest.mock('../apiUtils/storage/StorageFactory');
 jest.mock('../apiUtils/helpers/ZipHelper');
 jest.mock('../apiUtils/helpers/HashHelper');
-jest.mock('formidable');
 jest.mock('adm-zip');
 
 describe('Upload API', () => {
@@ -29,26 +26,6 @@ describe('Upload API', () => {
   });
 
   it('should handle file upload successfully', async () => {
-    // Mock form data
-    const mockForm = {
-      parse: jest.fn().mockResolvedValue([
-        {
-          uploadKey: [process.env.UPLOAD_KEY],
-          runtimeVersion: ['1.0.0'],
-          commitHash: ['abc123'],
-          commitMessage: ['Test commit message'],
-        },
-        {
-          file: [{ filepath: 'test.zip' }],
-        },
-      ]),
-    };
-    (formidable as unknown as jest.Mock).mockReturnValue(mockForm);
-
-    // Mock file system
-    const mockFileContent = Buffer.from('test file content');
-    jest.spyOn(fs, 'readFileSync').mockReturnValue(mockFileContent);
-
     // Mock AdmZip
     const mockZipFolder = {} as AdmZip;
     (AdmZip as unknown as jest.Mock).mockImplementation(() => mockZipFolder);
@@ -73,8 +50,21 @@ describe('Upload API', () => {
     (StorageFactory.getStorage as jest.Mock).mockReturnValue(mockStorage);
     (DatabaseFactory.getDatabase as jest.Mock).mockReturnValue(mockDatabase);
 
-    // Execute test
-    const { req, res } = createMocks({ method: 'POST' });
+    // Execute test — raw zip body, metadata in headers (see upload.ts)
+    const { req, res } = createMocks({
+      method: 'POST',
+      headers: {
+        'x-upload-key': process.env.UPLOAD_KEY as string,
+        'x-runtime-version': '1.0.0',
+        'x-commit-hash': 'abc123',
+        'x-commit-message': encodeURIComponent('Test commit message'),
+      },
+    });
+    // node-mocks-http requests are not async-iterable by default — feed the
+    // raw body the way the handler consumes it.
+    (req as any)[Symbol.asyncIterator] = async function* () {
+      yield Buffer.from('test file content');
+    };
     await uploadHandler(req, res);
 
     // Verify results
@@ -97,12 +87,6 @@ describe('Upload API', () => {
   });
 
   it('should return 400 for missing required fields', async () => {
-    const mockForm = {
-      parse: jest.fn().mockResolvedValue([{}, {}]),
-    };
-
-    (formidable as unknown as jest.Mock).mockReturnValue(mockForm);
-
     const { req, res } = createMocks({ method: 'POST' });
     await uploadHandler(req, res);
 

@@ -1,4 +1,4 @@
-import FormData from 'form-data';
+import crypto from 'crypto';
 
 import { NextApiRequest, NextApiResponse } from 'next';
 
@@ -15,6 +15,37 @@ const logger = getLogger('manifest');
 // structured-headers (supply-chain cut). Safe to template: the value is
 // base64, which never contains `"` or `\`, so no escaping is ever needed.
 const serializeSignatureHeader = (sig: string) => `sig="${sig}", keyid="main"`;
+
+// Minimal multipart/mixed writer — replaces form-data (supply-chain cut).
+// The expo-updates client locates parts by their content-disposition name;
+// the manifest/directive part carries the code-signing signature header.
+// Boundary from crypto: form-data's own CVE was a Math.random() boundary.
+interface MultipartPart {
+  name: string;
+  body: string;
+  headers?: Record<string, string>;
+}
+
+function writeMultipartMixed(res: NextApiResponse, parts: MultipartPart[]) {
+  const boundary = crypto.randomBytes(16).toString('hex');
+  const body = parts
+    .map((part) => {
+      const headers = {
+        'content-disposition': `form-data; name="${part.name}"`,
+        'content-type': 'application/json; charset=utf-8',
+        ...part.headers,
+      };
+      const headerBlock = Object.entries(headers)
+        .map(([key, value]) => `${key}: ${value}`)
+        .join('\r\n');
+      return `--${boundary}\r\n${headerBlock}\r\n\r\n${part.body}\r\n`;
+    })
+    .join('');
+
+  res.setHeader('content-type', `multipart/mixed; boundary=${boundary}`);
+  res.write(`${body}--${boundary}--\r\n`);
+  res.end();
+}
 
 export default async function manifestEndpoint(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'GET') {
@@ -218,25 +249,18 @@ async function putUpdateInResponseAsync(
     };
   });
 
-  const form = new FormData();
-  form.append('manifest', JSON.stringify(manifest), {
-    contentType: 'application/json',
-    header: {
-      'content-type': 'application/json; charset=utf-8',
-      ...(signature ? { 'expo-signature': signature } : {}),
-    },
-  });
-  form.append('extensions', JSON.stringify({ assetRequestHeaders }), {
-    contentType: 'application/json',
-  });
-
   res.statusCode = 200;
   res.setHeader('expo-protocol-version', protocolVersion);
   res.setHeader('expo-sfv-version', 0);
   res.setHeader('cache-control', 'private, max-age=0');
-  res.setHeader('content-type', `multipart/mixed; boundary=${form.getBoundary()}`);
-  res.write(form.getBuffer());
-  res.end();
+  writeMultipartMixed(res, [
+    {
+      name: 'manifest',
+      body: JSON.stringify(manifest),
+      headers: signature ? { 'expo-signature': signature } : undefined,
+    },
+    { name: 'extensions', body: JSON.stringify({ assetRequestHeaders }) },
+  ]);
 
   const database = DatabaseFactory.getDatabase();
   const release = await database.getReleaseByPath(updateBundlePath + '.zip');
@@ -292,22 +316,17 @@ async function putRollBackInResponseAsync(
     signature = serializeSignatureHeader(hashSignature);
   }
 
-  const form = new FormData();
-  form.append('directive', JSON.stringify(directive), {
-    contentType: 'application/json',
-    header: {
-      'content-type': 'application/json; charset=utf-8',
-      ...(signature ? { 'expo-signature': signature } : {}),
-    },
-  });
-
   res.statusCode = 200;
   res.setHeader('expo-protocol-version', 1);
   res.setHeader('expo-sfv-version', 0);
   res.setHeader('cache-control', 'private, max-age=0');
-  res.setHeader('content-type', `multipart/mixed; boundary=${form.getBoundary()}`);
-  res.write(form.getBuffer());
-  res.end();
+  writeMultipartMixed(res, [
+    {
+      name: 'directive',
+      body: JSON.stringify(directive),
+      headers: signature ? { 'expo-signature': signature } : undefined,
+    },
+  ]);
 }
 
 async function putNoUpdateAvailableInResponseAsync(
@@ -337,20 +356,15 @@ async function putNoUpdateAvailableInResponseAsync(
     signature = serializeSignatureHeader(hashSignature);
   }
 
-  const form = new FormData();
-  form.append('directive', JSON.stringify(directive), {
-    contentType: 'application/json',
-    header: {
-      'content-type': 'application/json; charset=utf-8',
-      ...(signature ? { 'expo-signature': signature } : {}),
-    },
-  });
-
   res.statusCode = 200;
   res.setHeader('expo-protocol-version', 1);
   res.setHeader('expo-sfv-version', 0);
   res.setHeader('cache-control', 'private, max-age=0');
-  res.setHeader('content-type', `multipart/mixed; boundary=${form.getBoundary()}`);
-  res.write(form.getBuffer());
-  res.end();
+  writeMultipartMixed(res, [
+    {
+      name: 'directive',
+      body: JSON.stringify(directive),
+      headers: signature ? { 'expo-signature': signature } : undefined,
+    },
+  ]);
 }

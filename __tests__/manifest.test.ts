@@ -1,6 +1,5 @@
 import AdmZip from 'adm-zip';
 import { createMocks } from 'node-mocks-http';
-import FormData from 'form-data';
 
 import { ConfigHelper } from '../apiUtils/helpers/ConfigHelper';
 import { UpdateHelper, NoUpdateAvailableError } from '../apiUtils/helpers/UpdateHelper';
@@ -15,7 +14,6 @@ jest.mock('../apiUtils/helpers/ZipHelper');
 jest.mock('../apiUtils/helpers/ConfigHelper');
 jest.mock('../apiUtils/helpers/HashHelper');
 jest.mock('../apiUtils/database/DatabaseFactory');
-jest.mock('form-data');
 
 describe('Manifest API', () => {
   beforeEach(() => {
@@ -78,14 +76,6 @@ describe('Manifest API', () => {
       mockNoUpdateDirective
     );
 
-    // Mock FormData
-    const mockFormData = {
-      append: jest.fn(),
-      getBoundary: jest.fn().mockReturnValue('boundary'),
-      getBuffer: jest.fn().mockReturnValue(Buffer.from('mock-form-data')),
-    };
-    (FormData as unknown as jest.Mock).mockImplementation(() => mockFormData);
-
     const { req, res } = createMocks({
       method: 'GET',
       headers: {
@@ -100,11 +90,12 @@ describe('Manifest API', () => {
 
     expect(res._getStatusCode()).toBe(200);
     expect(UpdateHelper.createNoUpdateAvailableDirectiveAsync).toHaveBeenCalled();
-    expect(mockFormData.append).toHaveBeenCalledWith(
-      'directive',
-      JSON.stringify(mockNoUpdateDirective),
-      expect.any(Object)
-    );
+    // Real multipart body now (no form-data mock) — the directive part must
+    // be present, named, and JSON-typed.
+    const body = res._getData() as string;
+    expect(res._getHeaders()['content-type']).toMatch(/^multipart\/mixed; boundary=/);
+    expect(body).toContain('content-disposition: form-data; name="directive"');
+    expect(body).toContain(JSON.stringify(mockNoUpdateDirective));
   });
 
   it('should handle normal update successfully', async () => {
@@ -166,14 +157,6 @@ describe('Manifest API', () => {
     };
     (ZipHelper.getZipFromStorage as jest.Mock).mockResolvedValue(mockZip as unknown as AdmZip);
 
-    // Mock FormData
-    const mockFormData = {
-      append: jest.fn(),
-      getBoundary: jest.fn().mockReturnValue('boundary'),
-      getBuffer: jest.fn().mockReturnValue(Buffer.from('mock-form-data')),
-    };
-    (FormData as unknown as jest.Mock).mockImplementation(() => mockFormData);
-
     const { req, res } = createMocks({
       method: 'GET',
       headers: {
@@ -188,11 +171,10 @@ describe('Manifest API', () => {
 
     expect(res._getStatusCode()).toBe(200);
     expect(mockDatabase.createTracking).toHaveBeenCalled();
-    expect(mockFormData.append).toHaveBeenCalledWith(
-      'manifest',
-      expect.any(String),
-      expect.any(Object)
-    );
+    const body = res._getData() as string;
+    expect(res._getHeaders()['content-type']).toMatch(/^multipart\/mixed; boundary=/);
+    expect(body).toContain('content-disposition: form-data; name="manifest"');
+    expect(body).toContain('content-disposition: form-data; name="extensions"');
   });
 
   it('should handle rollback update successfully', async () => {
@@ -220,14 +202,6 @@ describe('Manifest API', () => {
     };
     (ZipHelper.getZipFromStorage as jest.Mock).mockResolvedValue(mockZip as unknown as AdmZip);
 
-    // Mock FormData
-    const mockFormData = {
-      append: jest.fn(),
-      getBoundary: jest.fn().mockReturnValue('boundary'),
-      getBuffer: jest.fn().mockReturnValue(Buffer.from('mock-form-data')),
-    };
-    (FormData as unknown as jest.Mock).mockImplementation(() => mockFormData);
-
     const { req, res } = createMocks({
       method: 'GET',
       headers: {
@@ -243,11 +217,9 @@ describe('Manifest API', () => {
 
     expect(res._getStatusCode()).toBe(200);
     expect(UpdateHelper.createRollBackDirectiveAsync).toHaveBeenCalled();
-    expect(mockFormData.append).toHaveBeenCalledWith(
-      'directive',
-      expect.any(String),
-      expect.any(Object)
-    );
+    const body = res._getData() as string;
+    expect(body).toContain('content-disposition: form-data; name="directive"');
+    expect(body).toContain('rollBackToEmbedded');
   });
 
   it('should return NoUpdateAvailable when current update matches latest', async () => {
@@ -285,14 +257,6 @@ describe('Manifest API', () => {
     };
     (ZipHelper.getZipFromStorage as jest.Mock).mockResolvedValue(mockZip as unknown as AdmZip);
 
-    // Mock FormData
-    const mockFormData = {
-      append: jest.fn(),
-      getBoundary: jest.fn().mockReturnValue('boundary'),
-      getBuffer: jest.fn().mockReturnValue(Buffer.from('mock-form-data')),
-    };
-    (FormData as unknown as jest.Mock).mockImplementation(() => mockFormData);
-
     const { req, res } = createMocks({
       method: 'GET',
       headers: {
@@ -327,14 +291,6 @@ describe('Manifest API', () => {
     (UpdateHelper.createNoUpdateAvailableDirectiveAsync as jest.Mock).mockResolvedValue(
       mockNoUpdateDirective
     );
-
-    // Mock FormData
-    const mockFormData = {
-      append: jest.fn(),
-      getBoundary: jest.fn().mockReturnValue('boundary'),
-      getBuffer: jest.fn().mockReturnValue(Buffer.from('mock-form-data')),
-    };
-    (FormData as unknown as jest.Mock).mockImplementation(() => mockFormData);
 
     const { req, res } = createMocks({
       method: 'GET',
